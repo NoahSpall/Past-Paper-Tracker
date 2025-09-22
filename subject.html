@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Past Paper Tracker | Physics P2</title>
+  <title>Past Paper Tracker | SubjectName</title>
   <style>
     :root{--bg:#0f1724;--card:#0b1220;--muted:#9aa4b2;--accent:#7dd3fc;--glass:rgba(255,255,255,0.03)}
     *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,-apple-system,'Helvetica Neue',Arial}
@@ -68,7 +68,7 @@
   <div class="wrap">
     <header>
       <div>
-        <h1>Pure 3</h1>
+        <h1>SubjectName</h1>
         <div class="muted">Log your past papers, time taken, score and a short comment.</div>
       </div>
       <div style="text-align:right">
@@ -139,7 +139,16 @@
   </div>
 
   <script>
-const STORAGE_KEY = 'pastPapers_' + (document.title || 'default');
+  // Get subject from URL param
+  const urlParams = new URLSearchParams(window.location.search);
+  const subjectName = urlParams.get("name") || "Default";
+
+  // Update title and heading
+  document.title = "Past Paper Tracker | " + subjectName;
+  document.querySelector("h1").textContent = subjectName;
+
+  // Storage key per subject
+  const STORAGE_KEY = "pastPapers_" + subjectName.replace(/\s+/g,"_");
 
     function uid(){return Date.now().toString(36) + Math.random().toString(36).slice(2,8)}
 

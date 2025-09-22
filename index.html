@@ -5,61 +5,113 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Past Paper Tracker</title>
   <style>
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: #273646;
-      color: #719eff;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      padding: 20px;
+    body {margin:0;font-family:system-ui,Roboto,sans-serif;background:#273646;color:#719eff;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+    h1 {margin-bottom:24px;font-size:28px;font-weight:700;color:#6582ac}
+    .grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;width:100%;max-width:720px}
+    .subject {
+      display:flex;align-items:center;justify-content:space-between;
+      padding:12px 14px;border-radius:12px;background:rgb(18,24,59);
+      font-weight:600;color:#9ca0a7;box-shadow:0 2px 6px rgba(0,0,0,0.05);
     }
-    h1 {
-      margin-bottom: 24px;
-      font-size: 28px;
-      font-weight: 700;
-      color: #6582ac;
+    .subject a {flex:1;text-align:center;text-decoration:none;color:inherit;display:block}
+    .subject a:hover {color:#ff00dd;transform:translateY(-2px)}
+    .delete-btn {
+      margin-left:10px;background:#0d3d49;color:rgb(146, 185, 243);border:none;border-radius:8px;cursor:pointer;
+      padding:6px 8px;font-size:14px;font-weight:700;
     }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 16px;
-      width: 100%;
-      max-width: 600px;
-    }
-    a {
-      display: block;
-      padding: 18px;
-      border-radius: 12px;
-      background: rgb(18, 24, 59);
-      text-decoration: none;
-      text-align: center;
-      font-weight: 600;
-      color: #9ca0a7;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
-    }
-    a:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-      color: #ff00dd;
+    .empty {padding:18px;border-radius:12px;background:rgba(255,255,255,0.02);color:#9aa4b2;text-align:center}
+    form {margin-top:24px;display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+    input { background-color: #46505e; padding:10px;border-radius:8px;border:none}
+    button {padding:10px 14px;border-radius:8px;border:none;cursor:pointer;background:#46505e;color:rgb(177, 239, 255);font-weight:600}
+    ::placeholder{color: rgb(3, 7, 10);}
+    input:focus {
+      outline: none;
     }
   </style>
 </head>
 <body>
   <h1>Select a Subject</h1>
-  <div class="grid">
-    <a href="Pure3.html">Pure 3</a>
-    <a href="Pure1.html">Pure 1</a>
-    <a href="Mechanics.html">Mechanics</a>
-    <a href="Statistics.html">Statistics</a>
-    <a href="PhysicsP1.html">Physics P1</a>
-    <a href="PhysicsP2.html">Physics P2</a>
+  <div class="grid" id="subjectGrid"></div>
 
-    <!-- Add more subjects as needed -->
-  </div>
+  <form id="addForm">
+    <input id="newSubject" placeholder="New subject name" required />
+    <button type="submit">Add Subject</button>
+  </form>
+
+  <script>
+    const STORAGE_KEY = "subjects_list";
+    const DEFAULT_SUBJECTS = [];
+
+    function slugify(name){
+      return String(name).trim().toLowerCase().replace(/\s+/g,'_').replace(/[^\w\-]+/g,'');
+    }
+
+    function loadSubjects(){
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : DEFAULT_SUBJECTS.slice();
+    }
+    function saveSubjects(arr){ localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); }
+
+    // ensure storage exists (so delete/save behaves consistently)
+    if(!localStorage.getItem(STORAGE_KEY)){
+      saveSubjects(DEFAULT_SUBJECTS.slice());
+    }
+
+    function escapeHtml(s){
+      return String(s || '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+    }
+
+    function render(){
+      const grid = document.getElementById('subjectGrid');
+      const subjects = loadSubjects();
+      if(subjects.length === 0){
+        grid.innerHTML = '<div class="empty">No subjects yet — add one below.</div>';
+        return;
+      }
+      grid.innerHTML = subjects.map((name, idx) => `
+        <div class="subject" data-idx="${idx}">
+          <a href="subject.html?name=${encodeURIComponent(name)}">${escapeHtml(name)}</a>
+          <button class="delete-btn" data-idx="${idx}" title="Delete ${escapeHtml(name)}">✖</button>
+        </div>
+      `).join('');
+
+      // attach delete handlers (by index)
+      grid.querySelectorAll('.delete-btn').forEach(btn=>{
+        btn.addEventListener('click', (e) => {
+          const idx = Number(btn.dataset.idx);
+          const subjectsNow = loadSubjects();
+          const name = subjectsNow[idx];
+          if(!name) return; // safety
+          if(!confirm(`Delete subject "${name}"?\nThis will also remove the subject's saved past papers from this browser.`)) return;
+          // remove per-subject past-papers storage (matches subject.html key)
+          const pageKey = 'pastPapers_' + slugify(name);
+          localStorage.removeItem(pageKey);
+          // remove from subjects list and save
+          subjectsNow.splice(idx, 1);
+          saveSubjects(subjectsNow);
+          render();
+        });
+      });
+    }
+
+    document.getElementById('addForm').addEventListener('submit', e=>{
+      e.preventDefault();
+      const rawName = document.getElementById('newSubject').value.trim();
+      if(!rawName) return;
+      const subjects = loadSubjects();
+      // case-insensitive duplicate check
+      if(subjects.some(s=>s.toLowerCase() === rawName.toLowerCase())){
+        alert('Subject already exists');
+        return;
+      }
+      subjects.push(rawName);
+      saveSubjects(subjects);
+      render();
+      e.target.reset();
+    });
+
+    render();
+  </script>
 </body>
 </html>
